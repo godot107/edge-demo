@@ -1,0 +1,74 @@
+{
+ "Persian_269.jpg": {
+  "breed": "Persian",
+  "species": "cat",
+  "logits_fp32": [
+   3.3637,
+   -2.7616
+  ],
+  "logits_int8": [
+   2.1154,
+   -1.5865
+  ]
+ },
+ "Bombay_27.jpg": {
+  "breed": "Bombay",
+  "species": "cat",
+  "logits_fp32": [
+   4.1099,
+   -3.1722
+  ],
+  "logits_int8": [
+   4.2307,
+   -3.173
+  ]
+ },
+ "Ragdoll_219.jpg": {
+  "breed": "Ragdoll",
+  "species": "cat",
+  "logits_fp32": [
+   7.2538,
+   -6.3147
+  ],
+  "logits_int8": [
+   7.0864,
+   -6.2403
+  ]
+ },
+ "english_cocker_spaniel_69.jpg": {
+  "breed": "english_cocker_spaniel",
+  "species": "dog",
+  "logits_fp32": [
+   -3.6718,
+   4.3964
+  ],
+  "logits_int8": [
+   -3.5961,
+   4.3365
+  ]
+ },
+ "english_cocker_spaniel_19.jpg": {
+  "breed": "english_cocker_spaniel",
+  "species": "dog",
+  "logits_fp32": [
+   -4.0788,
+   4.3378
+  ],
+  "logits_int8": [
+   -4.1249,
+   4.548
+  ]
+ },
+ "beagle_199.jpg": {
+  "breed": "beagle",
+  "species": "dog",
+  "logits_fp32": [
+   -4.2259,
+   5.3198
+  ],
+  "logits_int8": [
+   -4.548,
+   5.2884
+  ]
+ }
+}
