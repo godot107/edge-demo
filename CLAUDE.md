@@ -17,6 +17,19 @@ python -m http.server 8765 -d web         # open http://localhost:8765  (?selfte
 Phone or Android emulator: `adb reverse tcp:8765 tcp:8765`, then open http://localhost:8765 in
 Chrome on the device. The camera needs https or localhost, which is why adb reverse beats the LAN IP.
 
+## Android app (android/, written 2026-10-19, not built yet: no Android SDK on this machine)
+
+Kotlin + CameraX + ONNX Runtime Android 1.20.0. Live camera classification, photo picker, int8/fp32
+switch, and the same self-check as the web page (assets/samples/golden.json). Gradle copies
+`web/models/pet_{int8,fp32}.onnx`, `pet.json` and `web/samples/` into assets at build time, so run
+`python -m edgedemo.export` first. Preprocessing math is in Preprocess.kt (JVM unit tests).
+
+On Willie's phone: Settings -> About phone -> tap Build number 7 times -> Developer options ->
+USB debugging on; plug in; open `android/` in Android Studio; pick the phone; Run. Emulator:
+Device Manager -> create a Pixel; its camera can use the laptop webcam.
+Versions (AGP 8.7.3, Kotlin 2.0.21, Gradle 8.11.1, compileSdk 35, CameraX 1.4.1): Studio may offer
+upgrades; accept them only after the first successful build.
+
 ## Results (official pet-cnn test split, 3,669 images, one CPU thread)
 
 | model | accuracy | agrees with PyTorch | size | ms/image |

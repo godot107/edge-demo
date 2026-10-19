@@ -4,3 +4,9 @@ __pycache__/
 .pytest_cache/
 *.egg-info/
 web/models/*.onnx
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+android/app/src/main/assets/
