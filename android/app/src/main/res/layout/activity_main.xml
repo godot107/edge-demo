@@ -47,7 +47,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:text="Point the camera at a cat or a dog"
+            android:text="Tap Camera or Photo"
             android:textSize="28sp"
             android:textStyle="bold" />
 
@@ -63,12 +63,6 @@
             android:layout_height="wrap_content"
             android:alpha="0.7" />
 
-        <com.google.android.material.materialswitch.MaterialSwitch
-            android:id="@+id/useFp32"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="Exact fp32 model (43 MB) instead of int8 (11 MB)" />
 
         <LinearLayout
             android:layout_width="match_parent"

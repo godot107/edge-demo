@@ -22,7 +22,6 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
-import com.google.android.material.materialswitch.MaterialSwitch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -43,7 +42,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var probs: TextView
     private lateinit var timing: TextView
     private lateinit var report: TextView
-    private lateinit var useFp32: MaterialSwitch
 
     private val askCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) startCamera() else verdict.text = "Camera permission denied: use Photo instead"
@@ -71,17 +69,17 @@ class MainActivity : AppCompatActivity() {
         probs = findViewById(R.id.probs)
         timing = findViewById(R.id.timing)
         report = findViewById(R.id.report)
-        useFp32 = findViewById(R.id.useFp32)
 
         findViewById<Button>(R.id.camera).setOnClickListener { if (cameraOn.get()) stopCamera() else requestCamera() }
         findViewById<Button>(R.id.pick).setOnClickListener {
             pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         }
         findViewById<Button>(R.id.selfcheck).setOnClickListener { selfCheck() }
-        requestCamera()
+        // No permission prompt at launch: the camera is asked for only when the Camera button is tapped.
     }
 
-    private fun model(name: String = if (useFp32.isChecked) "fp32" else "int8"): Classifier =
+    /** The int8 model only (11 MB; agrees with the full-precision model on 98.5% of test photos). */
+    private fun model(name: String = "int8"): Classifier =
         synchronized(models) { models.getOrPut(name) { Classifier(this, "pet_$name.onnx") } }
 
     private fun requestCamera() {
@@ -133,7 +131,7 @@ class MainActivity : AppCompatActivity() {
         val best = if (r.probs[0] >= r.probs[1]) 0 else 1
         verdict.text = c.classes[best].replaceFirstChar { it.uppercase() }
         probs.text = c.classes.indices.joinToString("   ") { "${c.classes[it]} ${"%.1f".format(100 * r.probs[it])}%" }
-        timing.text = "Answered in ${"%.1f".format(r.ms)} ms on this phone (${if (useFp32.isChecked) "fp32" else "int8"} model)"
+        timing.text = "Answered in ${"%.1f".format(r.ms)} ms on this phone"
         if (showSeen) {
             still.setImageBitmap(r.seen)
             still.visibility = View.VISIBLE
@@ -151,7 +149,7 @@ class MainActivity : AppCompatActivity() {
                 val lines = mutableListOf<String>()
                 var worst = 0f
                 var flips = 0
-                for (name in listOf("fp32", "int8")) {
+                for (name in listOf("int8")) {
                     for (f in golden.keys()) {
                         val bmp = assets.open("samples/$f").use { BitmapFactory.decodeStream(it) }
                         val z = model(name).classify(bmp).logits

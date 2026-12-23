@@ -40,6 +40,14 @@ $ANDROID_HOME/platform-tools/adb install -r app/build/outputs/apk/debug/app-debu
 Play requires targetSdk 36 for new apps (checked 2026-12-22), hence AGP 8.13.2 / Gradle 8.13 /
 compileSdk 36; onnxruntime 1.32 for 16 KB page alignment.
 
+**Release (2026-12-22):** int8 model only (fp32 switch removed; Sync task drops stale assets),
+minSdk 28 (ImageDecoder; lint caught the crash on 26-27), camera asked only on tap, name "PetCheck",
+adaptive paw icon (maize #FFCB05 / blue #00274C, monochrome layer). `./gradlew bundleRelease` signs
+with the upload key from `~/.config/petcheck/signing.properties` (key + password there, mode 600,
+NOT on /mnt/ssd: that disk ignores permissions; back it up in Bitwarden). Play App Signing keeps the
+real app key. Download per phone (bundletool get-size): arm64 28.3 MB, armv7 27.1 MB (debug APK 178 MB).
+bundletool: `/mnt/ssd/android/dl/bundletool-all.jar` (1.18.3, the GitHub "all" jar; Maven's has no main).
+
 **Resize = Pillow, ported (PillowResize.kt).** `Bitmap.createScaledBitmap` samples 2x2 pixels, so
 big shrinks aliased: on-device self-check gaps were up to 2.6 (fp32) / 3.8 (int8) logits. The port
 of Pillow's BILINEAR + reducing_gap=3 (per-axis box reduce, fractional box, anti-aliased fixed-point
