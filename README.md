@@ -1,53 +1,83 @@
-# edge-demo
+# edge-demo: an AI model that runs on your phone, no server
 
-Run trained models on the device, no special hardware: ONNX export + int8 quantisation, then a
-browser demo (ONNX Runtime Web), then an Android app (planned, emulator first). Started
-2026-10-19 when Willie asked about edge IoT inference without being a Raspberry Pi expert.
-First model: pet-cnn ResNet-18 (cats vs dogs, `../pet-cnn/models/resnet18-official`).
-Next model: screen-defect-seg once the GPU trains it.
+**PetCheck** is a small Android app that tells a cat from a dog using an image model that runs
+entirely on the phone. There's no server and no internet permission, so photos never leave the
+device. This repo shows the path from a trained PyTorch model to a phone app:
 
-## Run
+1. **Shrink the model:** export the [pet-cnn](https://github.com/godot107/pet-cnn) ResNet-18 to
+   ONNX, then quantise it to 8-bit integers (43 MB → 11 MB) and check what that costs in accuracy.
+2. **Run it in a browser** (ONNX Runtime Web) with a self-check against Python's own scores.
+3. **Run it in an Android app** (Kotlin + CameraX + ONNX Runtime) with the same self-check, built
+   to Google Play's current rules.
+
+App page and privacy policy: [williemaize.com/petcheck](https://williemaize.com/petcheck/).
+
+## Results
+
+Accuracy on the dataset's official test split (3,669 photos the model never saw), one CPU thread:
+
+| Model | Accuracy | Same answer as PyTorch | Size | ms per photo |
+|---|---|---|---|---|
+| PyTorch (original) | 97.2% | - | - | - |
+| ONNX, full precision | 97.2% | 100% | 43 MB | 13.4 |
+| ONNX, 8-bit (what the app ships) | 96.5% | 98.5% | 11 MB | 10.3 |
+
+**Same model, same answers, on every device.** Each version runs six test photos and compares its
+scores with Python's:
+
+| Where | Same answer | Largest score gap (8-bit) |
+|---|---|---|
+| Browser | 12/12 (both models) | 1.6 on one large photo |
+| Android emulator (Android 16, x86) | 6/6 | 0.85 |
+| Pixel 9 Pro XL (Android 17, arm64) | 6/6 | 0.85 |
+
+The app on a phone downloads about **28 MB** (Google Play sends each phone only the code for its
+chip).
+
+## What I learned
+
+- **Resizing is part of the model.** The model was trained on photos that Pillow shrank. Android's
+  built-in `createScaledBitmap` skips pixels on big shrinks, and the phone's scores drifted by up to
+  2.6 points even though every answer was still right. Porting Pillow's resize to Kotlin
+  (`PillowResize.kt`, tested pixel by pixel against Pillow) took the full-precision gap to **0.000**
+  on 5 of 6 photos.
+- **Libraries add permissions you didn't ask for.** ONNX Runtime's Android package adds
+  `INTERNET`. The app removes it in its manifest, so "nothing leaves the phone" is enforced, not
+  just promised.
+- **Lint earns its keep.** It caught a photo-picker call that would have crashed on Android 8; the
+  app now needs Android 9+.
+- **8-bit is the right trade here:** a quarter of the size, 0.7 points of accuracy.
+
+## Limits
+
+It only knows two answers: a rabbit or a toaster still gets "cat" or "dog", so read the
+percentage. It doesn't do breeds (the dataset has 37; a future version could).
+
+## Run it yourself
+
+**Browser demo** (Python 3.11+):
 
 ```bash
-source .venv/bin/activate                 # CPU torch, onnx, onnxruntime, pip install -e . ../pet-cnn
-python -m edgedemo.export                 # web/models/pet_{fp32,int8}.onnx + pet.json, results/export.json (~1 min)
-python -m http.server 8765 -d web         # open http://localhost:8765  (?selftest runs the parity check)
+python -m venv .venv && source .venv/bin/activate
+pip install -e . ../pet-cnn                # CPU torch, onnx, onnxruntime
+python -m edgedemo.export                  # writes web/models/pet_{fp32,int8}.onnx (~1 min)
+python -m http.server 8765 -d web          # open http://localhost:8765 (add ?selftest)
 ```
 
-Phone or Android emulator: `adb reverse tcp:8765 tcp:8765`, then open http://localhost:8765 in
-Chrome on the device. The camera needs https or localhost, which is why adb reverse beats the LAN IP.
+**Android app** (JDK 17+ and the Android SDK with platform 36; Android Studio works too):
 
-## Android app (android/, written 2026-10-19, not built yet: no Android SDK on this machine)
+```bash
+cd android
+./gradlew testDebugUnitTest assembleDebug  # unit tests + an APK in app/build/outputs/apk/debug/
+adb install app/build/outputs/apk/debug/app-debug.apk
+```
 
-Kotlin + CameraX + ONNX Runtime Android 1.20.0. Live camera classification, photo picker, int8/fp32
-switch, and the same self-check as the web page (assets/samples/golden.json). Gradle copies
-`web/models/pet_{int8,fp32}.onnx`, `pet.json` and `web/samples/` into assets at build time, so run
-`python -m edgedemo.export` first. Preprocessing math is in Preprocess.kt (JVM unit tests).
+Gradle copies the 8-bit model and test photos from `web/` into the app, so run the export first.
+Release builds (`./gradlew bundleRelease`) are signed with a key kept outside the repo.
 
-On Willie's phone: Settings -> About phone -> tap Build number 7 times -> Developer options ->
-USB debugging on; plug in; open `android/` in Android Studio; pick the phone; Run. Emulator:
-Device Manager -> create a Pixel; its camera can use the laptop webcam.
-Versions (AGP 8.7.3, Kotlin 2.0.21, Gradle 8.11.1, compileSdk 35, CameraX 1.4.1): Studio may offer
-upgrades; accept them only after the first successful build.
+## Credits
 
-## Results (official pet-cnn test split, 3,669 images, one CPU thread)
-
-| model | accuracy | agrees with PyTorch | size | ms/image |
-|---|---|---|---|---|
-| PyTorch | 0.972 | - | - | - |
-| ONNX fp32 | 0.972 | 100% (max logit diff 1e-5) | 43 MB | 13.4 |
-| ONNX int8 (static, QDQ, per-channel, 200 val images to calibrate) | 0.965 | 98.5% | 11 MB | 10.3 |
-
-Browser self-check (6 test photos x 2 models, results/web_demo.png): same answer as Python 12/12.
-Logit differences <= 0.32 except the one large photo (Persian_269, 1280x1024).
-
-## Key decisions
-
-- **Preprocessing is a contract:** export writes `web/models/pet.json` (size 144, crop 128,
-  ImageNet mean/std) from pet-cnn's preprocess.py; JS (and later Kotlin) read it.
-- **Big-photo resize:** Pillow (reducing_gap=3) box-reduces by a whole factor first; a single
-  canvas downscale gave a 1.6 logit gap on the 1280-px photo. app.js copies the two-step resize
-  (fp32 gap 1.6 -> 0.49). int8 still differs by 1.6 there: Python's own int8 logits for that
-  photo are already far from fp32 (2.1 vs 3.4), so int8 amplifies small input differences.
-- onnxruntime-web 1.20.1 from jsdelivr, wasm, 1 thread (no cross-origin isolation needed).
-- Sample photos: Oxford-IIIT Pet test split, CC BY-SA 4.0.
+- Data and test photos: [The Oxford-IIIT Pet Dataset](https://www.robots.ox.ac.uk/~vgg/data/pets/)
+  (Parkhi, Vedaldi, Zisserman and Jawahar, 2012), CC BY-SA 4.0.
+- [ONNX Runtime](https://onnxruntime.ai/) (MIT).
+- Code: MIT License (see LICENSE).
