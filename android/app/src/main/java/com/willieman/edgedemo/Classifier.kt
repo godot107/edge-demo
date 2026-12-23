@@ -7,7 +7,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import org.json.JSONObject
 import java.nio.FloatBuffer
-import kotlin.math.ceil
 
 /** One ONNX model from assets plus the preprocessing contract that goes with it. */
 class Classifier(context: Context, modelAsset: String) : AutoCloseable {
@@ -35,17 +34,16 @@ class Classifier(context: Context, modelAsset: String) : AutoCloseable {
     fun classify(bitmap: Bitmap): Result {
         val c = contract
         val (w, h) = Preprocess.resizedSize(bitmap.width, bitmap.height, c.size)
-        val f = Preprocess.reduceFactor(bitmap.width, bitmap.height, w, h)
-        var src = bitmap
-        if (f > 1) {
-            src = Bitmap.createScaledBitmap(src, ceil(bitmap.width / f.toDouble()).toInt(),
-                                            ceil(bitmap.height / f.toDouble()).toInt(), true)
-        }
-        val resized = Bitmap.createScaledBitmap(src, w, h, true)
+        // Resize exactly as Pillow did for training (createScaledBitmap aliases on big shrinks).
+        val all = IntArray(bitmap.width * bitmap.height)
+        bitmap.getPixels(all, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+        val resized = PillowResize.resize(PillowResize.Image(bitmap.width, bitmap.height, all), w, h)
         val (left, top) = Preprocess.cropOrigin(w, h, c)
-        val seen = Bitmap.createBitmap(resized, left, top, c.crop, c.crop)
         val px = IntArray(c.crop * c.crop)
-        seen.getPixels(px, 0, c.crop, 0, 0, c.crop, c.crop)
+        for (y in 0 until c.crop) {
+            System.arraycopy(resized.px, (top + y) * w + left, px, y * c.crop, c.crop)
+        }
+        val seen = Bitmap.createBitmap(px, c.crop, c.crop, Bitmap.Config.ARGB_8888)
         val x = Preprocess.toInput(px, c)
 
         val t = System.nanoTime()

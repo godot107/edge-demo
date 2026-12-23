@@ -17,18 +17,35 @@ python -m http.server 8765 -d web         # open http://localhost:8765  (?selfte
 Phone or Android emulator: `adb reverse tcp:8765 tcp:8765`, then open http://localhost:8765 in
 Chrome on the device. The camera needs https or localhost, which is why adb reverse beats the LAN IP.
 
-## Android app (android/, written 2026-10-19, not built yet: no Android SDK on this machine)
+## Android app (android/): Google Play app `com.williemaize.petcheck` (Trello #134)
 
-Kotlin + CameraX + ONNX Runtime Android 1.20.0. Live camera classification, photo picker, int8/fp32
+Kotlin + CameraX + ONNX Runtime Android 1.32.0. Live camera classification, photo picker, int8/fp32
 switch, and the same self-check as the web page (assets/samples/golden.json). Gradle copies
 `web/models/pet_{int8,fp32}.onnx`, `pet.json` and `web/samples/` into assets at build time, so run
-`python -m edgedemo.export` first. Preprocessing math is in Preprocess.kt (JVM unit tests).
+`python -m edgedemo.export` first. Kotlin namespace stays `com.willieman.edgedemo` (internal only).
 
-On Willie's phone: Settings -> About phone -> tap Build number 7 times -> Developer options ->
-USB debugging on; plug in; open `android/` in Android Studio; pick the phone; Run. Emulator:
-Device Manager -> create a Pixel; its camera can use the laptop webcam.
-Versions (AGP 8.7.3, Kotlin 2.0.21, Gradle 8.11.1, compileSdk 35, CameraX 1.4.1): Studio may offer
-upgrades; accept them only after the first successful build.
+Toolchain (no sudo, outside the repo) in `/mnt/ssd/android`: `jdk/` (Temurin 21; the system has a
+JRE only), `sdk/` (platform 36, build-tools 36, emulator, API 36 x86_64 image), `avd/`, `gradle-home/`.
+Google's sdkmanager now wraps the new "Android CLI": use `sdk/cmdline-tools/latest/bin/android
+--no-metrics --sdk=/mnt/ssd/android/sdk ...` (flag goes before the command).
+
+```bash
+export JAVA_HOME=/mnt/ssd/android/jdk ANDROID_HOME=/mnt/ssd/android/sdk \
+       ANDROID_AVD_HOME=/mnt/ssd/android/avd GRADLE_USER_HOME=/mnt/ssd/android/gradle-home
+cd android && ./gradlew testDebugUnitTest assembleDebug
+$ANDROID_HOME/emulator/emulator -avd petcheck36 -no-window -no-audio -gpu swiftshader_indirect &
+$ANDROID_HOME/platform-tools/adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Play requires targetSdk 36 for new apps (checked 2026-12-22), hence AGP 8.13.2 / Gradle 8.13 /
+compileSdk 36; onnxruntime 1.32 for 16 KB page alignment.
+
+**Resize = Pillow, ported (PillowResize.kt).** `Bitmap.createScaledBitmap` samples 2x2 pixels, so
+big shrinks aliased: on-device self-check gaps were up to 2.6 (fp32) / 3.8 (int8) logits. The port
+of Pillow's BILINEAR + reducing_gap=3 (per-axis box reduce, fractional box, anti-aliased fixed-point
+passes) matches Pillow exactly on 5 of 7 fixture shapes and within 1/255 on 12 MP shapes
+(`tools/gen_resize_fixture.py` -> PillowResizeTest). Emulator self-check after (2026-12-22):
+fp32 0.000 on 5/6 photos (beagle 0.044), int8 <= 0.85, 12/12 same answers.
 
 ## Results (official pet-cnn test split, 3,669 images, one CPU thread)
 
