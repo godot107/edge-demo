@@ -73,7 +73,8 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 ```
 
 Gradle copies the 8-bit model and test photos from `web/` into the app, so run the export first.
-Release builds (`./gradlew bundleRelease`) are signed with a key kept outside the repo.
+Release builds (`./gradlew bundleRelease`) are signed with a key kept outside the repo; see
+[android/SIGNING.md](android/SIGNING.md) for keys, backups and the release steps.
 
 ## Credits
 
